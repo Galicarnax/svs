@@ -86,6 +86,13 @@ int svdir_scan(const char *path, struct svdir *dir)
     DIR *d = opendir(path);
     if (!d) return -1;
     int dfd = dirfd(d);
+    if (dfd == -1)
+    {
+        int err = errno;
+        closedir(d);
+        errno = err;
+        return -1;
+    }
 
     size_t cap = 0;
     int err = 0;

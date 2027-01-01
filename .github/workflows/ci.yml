@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.cc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with warnings as errors
+        run: make CC=${{ matrix.cc }} CFLAGS="-O2 -Wall -Wextra -Werror"
+      - name: Test
+        run: make CC=${{ matrix.cc }} CFLAGS="-O2 -Wall -Wextra -Werror" check
+      - name: Test with sanitizers
+        run: make CC=${{ matrix.cc }} SAN=1 check
+      - name: Test a hardened build
+        run: |
+          make clean
+          make CC=${{ matrix.cc }} CFLAGS="-O2 -Wall -Wextra -D_FORTIFY_SOURCE=2 -fstack-protector-strong" check
+
+  m32:
+    name: 32-bit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+      - run: make CFLAGS="-m32 -O2 -Wall -Wextra -Werror" check
+
+  # Void Linux, both C libraries, with runit installed so that the
+  # integration test (tests/runit.sh) runs against a real runsvdir.
+  # The container is started by hand because the checkout action does not
+  # run inside a musl container.
+  void:
+    name: void-${{ matrix.libc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        libc: [glibc, musl]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in a Void container
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            ghcr.io/void-linux/void-${{ matrix.libc }}-full:latest \
+            sh -ec '
+              xbps-install -Syu xbps
+              xbps-install -yu
+              xbps-install -y gcc make runit util-linux
+              make CFLAGS="-O2 -Wall -Wextra -Werror" check
+              make clean
+            '
