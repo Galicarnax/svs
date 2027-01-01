@@ -87,7 +87,7 @@ d=$(newdir "$long")
 mksv "$d" svc
 mksv "$d/svc" log
 expect_exit "long service directory path" 0 "$SVS" -d "$d"
-expect_match "log service is read under a long path" plain '^ ✔ svc .* ✔$'
+expect_match "log service is read under a long path" plain '^ ✓ svc .* ✓$'
 
 # --- log services ------------------------------------------------------------
 
@@ -106,12 +106,12 @@ mksv "$d" badlogdown
 mksv "$d/badlogdown" log down=1
 printf 'garbage' >"$d/badlogdown/log/supervise/status"
 expect_exit "table with log services" 0 "$SVS" -d "$d"
-expect_match "running log service" plain '^ ✔ haslog .* ✔$'
-expect_match "log service with a down file is marked" plain '^ ✔ logdown .* ✔ -$'
-expect_match "no log service" plain '^ ✔ nolog .* -$'
-expect_match "log directory without a supervisor" plain '^ ✔ newlog .* ○$'
-expect_match "unreadable log service has no stray mark" plain '^ ✔ badlog .* \?$'
-expect_match "unreadable log service with a down file is marked" plain '^ ✔ badlogdown .* \? -$'
+expect_match "running log service" plain '^ ✓ haslog .* ✓$'
+expect_match "log service with a down file is marked" plain '^ ✓ logdown .* ✓ -$'
+expect_match "no log service" plain '^ ✓ nolog .* -$'
+expect_match "log directory without a supervisor" plain '^ ✓ newlog .* ○$'
+expect_match "unreadable log service has no stray mark" plain '^ ✓ badlog .* \?$'
+expect_match "unreadable log service with a down file is marked" plain '^ ✓ badlogdown .* \? -$'
 
 # --- states --------------------------------------------------------------------
 
@@ -136,9 +136,9 @@ mksv "$d" finishdown state=finish want=d
 mksv "$d" finishing state=finish want=u
 mksv "$d" paused state=run paused=1 want=d term=1
 expect_exit "want/TERM combinations: table" 0 "$SVS" -d "$d"
-expect_match "sv once: running, not stopping" plain '^ ✔ once '
+expect_match "sv once: running, not stopping" plain '^ ✓ once '
 expect_match "want down and TERM sent: stopping" plain '^ ▼ stopping '
-expect_match "TERM sent but wants up (restart): running" plain '^ ✔ restarting '
+expect_match "TERM sent but wants up (restart): running" plain '^ ✓ restarting '
 expect_match "finish script with want down: stopping" plain '^ ▼ finishdown '
 expect_match "finish script: finishing" plain '^ ▽ finishing '
 expect_match "paused wins over stopping" plain '^ ⏸ paused '
@@ -202,15 +202,15 @@ mksv "$d/paused" log state=run paused=1 down=1
 mksv "$d" stopping
 mksv "$d/stopping" log state=run want=d term=1 down=1
 expect_exit "log service down, with a down file" 0 "$SVS" -d "$d"
-expect_match "stopped log service, not started on boot" plain '^ ✔ stopped .* ■ -$'
-expect_match "paused log service, not started on boot" plain '^ ✔ paused .* ⏸ -$'
-expect_match "stopping log service, not started on boot" plain '^ ✔ stopping .* ▼ -$'
+expect_match "stopped log service, not started on boot" plain '^ ✓ stopped .* ■ -$'
+expect_match "paused log service, not started on boot" plain '^ ✓ paused .* ⏸ -$'
+expect_match "stopping log service, not started on boot" plain '^ ✓ stopping .* ▼ -$'
 
 d=$(newdir tb-bigpid)
 mksv "$d" big pid=4194303
 mksv "$d" small
 expect_exit "seven-digit pid" 0 "$SVS" -d "$d"
-expect_match "pid is printed in full" plain '^ ✔ big +\+  4194303  '
+expect_match "pid is printed in full" plain '^ ✓ big +\+  4194303  '
 expect_match "header widens with the pid column" plain '^   SERVICE  A  PID      USER '
 
 d=$(newdir tb-elapsed)
@@ -223,14 +223,14 @@ mksv "$d" f-months age=$((360 * 86400))
 mksv "$d" g-years age=$((400 * 86400))
 mksv "$d" h-future age=-1000
 expect_exit "elapsed time" 0 "$SVS" -d "$d"
-expect_match "minutes" plain '^ ✔ a-minutes .* 1m +-$'
-expect_match "hours" plain '^ ✔ b-hours .* 5h +-$'
-expect_match "days" plain '^ ✔ c-days .* 2d +-$'
-expect_match "29 days is 4 weeks" plain '^ ✔ d-weeks .* 4w +-$'
-expect_match "45 days is 1 month" plain '^ ✔ e-months .* 1M +-$'
-expect_match "360 days is 12 months, not a year" plain '^ ✔ f-months .* 12M +-$'
-expect_match "400 days is 1 year" plain '^ ✔ g-years .* 1y +-$'
-expect_match "a time in the future counts as now" plain '^ ✔ h-future .* 0s +-$'
+expect_match "minutes" plain '^ ✓ a-minutes .* 1m +-$'
+expect_match "hours" plain '^ ✓ b-hours .* 5h +-$'
+expect_match "days" plain '^ ✓ c-days .* 2d +-$'
+expect_match "29 days is 4 weeks" plain '^ ✓ d-weeks .* 4w +-$'
+expect_match "45 days is 1 month" plain '^ ✓ e-months .* 1M +-$'
+expect_match "360 days is 12 months, not a year" plain '^ ✓ f-months .* 12M +-$'
+expect_match "400 days is 1 year" plain '^ ✓ g-years .* 1y +-$'
+expect_match "a time in the future counts as now" plain '^ ✓ h-future .* 0s +-$'
 
 d=$(newdir tb-names)
 mksv "$d" "$(printf 'ev\033[31mil')"
@@ -267,8 +267,8 @@ printf 'garbage' >"$d/hotel/supervise/status"
 expect_exit "table with every state" 0 "$SVS" -d "$d"
 expected=$(
 	printf "   SERVICE  A  %-${pidw}s  USER       TIME   LOG\n" PID
-	printf " ✔ alpha    +  %-${pidw}s  %-10s 1m     ✔\n" $$ "$user"
-	printf " ✘ bravo    +  %-${pidw}s  ---        1m     -\n" ---
+	printf " ✓ alpha    +  %-${pidw}s  %-10s 1m     ✓\n" $$ "$user"
+	printf " ✗ bravo    +  %-${pidw}s  ---        1m     -\n" ---
 	printf " ■ charlie  -  %-${pidw}s  ---        1h     ■ -\n" ---
 	printf " ▽ delta    -  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " ⏸ echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
@@ -287,7 +287,7 @@ expect_exit "stdout is not a terminal: no colour" 0 "$SVS" -d "$d"
 expect_nomatch "no escape sequences when piped" out "$ESC"
 
 expect_exit "-c always" 0 "$SVS" -c always -d "$d"
-expect_match "-c always colours the output" out "^ $ESC\\[0;32m✔$ESC\\[0m alpha "
+expect_match "-c always colours the output" out "^ $ESC\\[0;32m✓$ESC\\[0m alpha "
 expect_match "-c always: header is bold" out "^$ESC\\[1m   SERVICE .* LOG$ESC\\[0m\$"
 if [ "$(cat "$TMP/plain")" = "$expected" ]; then pass; else
 	fail "colour does not change the layout" "got:" "$(cat "$TMP/plain")"

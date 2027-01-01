@@ -22,9 +22,9 @@ static struct indicator indicator(const struct sv_status *st)
     switch (st->state)
     {
     case SV_RUNNING:
-        return (struct indicator){"✔", "+", C_GREEN};
+        return (struct indicator){"✓", "+", C_GREEN};
     case SV_FAILED:
-        return (struct indicator){"✘", "X", C_RED};
+        return (struct indicator){"✗", "X", C_RED};
     case SV_STOPPED:
         return (struct indicator){"■", ".", C_ORANGE};
     case SV_FINISHING:

@@ -118,7 +118,7 @@ mksv() {
 # asked, since not every system has locale(1).
 mksv "$TMP/locale-probe" svc
 for _loc in C.UTF-8 C.utf8 en_US.UTF-8; do
-	if LC_ALL=$_loc "$SVS" -d "$TMP/locale-probe" 2>/dev/null | grep -q '✔'; then
+	if LC_ALL=$_loc "$SVS" -d "$TMP/locale-probe" 2>/dev/null | grep -q '✓'; then
 		LC_ALL=$_loc
 		export LC_ALL
 		break

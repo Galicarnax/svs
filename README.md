@@ -31,8 +31,8 @@ The status indicators are:
 
 | | ASCII | State |
 |---|---|---|
-| `✔` | `+` | running (*sv*: `run`) |
-| `✘` | `X` | failed (*sv*: `down`, but `want up`) |
+| `✓` | `+` | running (*sv*: `run`) |
+| `✗` | `X` | failed (*sv*: `down`, but `want up`) |
 | `■` | `.` | stopped (*sv*: `down`, no `want up`) |
 | `▽` | `f` | finishing (*sv*: `finish`, no `want down`; the service restarts afterwards) |
 | `⏸` | `p` | paused (*sv*: `run` or `finish`, and `paused`) |

@@ -19,6 +19,9 @@ are listed first.
 - A running service with "want down" is shown as stopping (`▼`) only if
   TERM has been sent to it. A service started with `sv once` is shown as
   running.
+- The indicators for running and failed are now `✓` and `✗` (were `✔`
+  and `✘`). The heavy check mark has an emoji form and was drawn as a
+  colour emoji on some systems.
 - Colour is used only when standard output is a terminal, `NO_COLOR` is
   not set and `TERM` is not `dumb`.
 - Names starting with a dot are skipped, as `runsvdir` does. A symlink to
