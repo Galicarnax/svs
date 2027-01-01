@@ -7,6 +7,7 @@
 #include "check.h"
 #include "svdir.h"
 #include "table.h"
+#include "term.h"
 
 #ifndef VERSION
 #define VERSION "unknown"
@@ -24,6 +25,8 @@ static void print_help(void)
     printf("Without options, svs will pretty-print the status of all services.\n");
     printf("Options:\n");
     printf("  -d <dir>  Specify service directory (default: $SVDIR or /var/service).\n");
+    printf("  -c <when> Colour: auto (default), always or never.\n");
+    printf("  -a        Use ASCII characters only.\n");
     printf("  -q        Quiet mode, only return status code:\n"
            "              1 if no entries in service directory,\n"
            "              2 if at least one service fails,\n"
@@ -38,7 +41,9 @@ int main(int argc, char *argv[])
     int opt;
     int quiet_mode = 0;
     const char *svdir = NULL;
-    while ((opt = getopt(argc, argv, "hqvd:")) != -1)
+    enum color_mode color_mode = COLOR_AUTO;
+    int ascii = 0;
+    while ((opt = getopt(argc, argv, "hqvd:c:a")) != -1)
     {
         switch (opt)
         {
@@ -47,6 +52,16 @@ int main(int argc, char *argv[])
             break;
         case 'd':
             svdir = optarg;
+            break;
+        case 'c':
+            if (term_parse_color_mode(optarg, &color_mode) == -1)
+            {
+                fprintf(stderr, "Invalid argument for -c: %s\n", optarg);
+                return 1;
+            }
+            break;
+        case 'a':
+            ascii = 1;
             break;
         case 'v':
             print_version();
@@ -80,7 +95,11 @@ int main(int argc, char *argv[])
     if (quiet_mode)
         ret = check_run(&dir);
     else
-        table_print(&dir);
+    {
+        struct term term;
+        term_init(&term, color_mode, ascii);
+        table_print(&dir, &term);
+    }
 
     svdir_free(&dir);
     return ret;

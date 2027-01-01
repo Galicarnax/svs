@@ -275,4 +275,73 @@ if [ "$(cat "$TMP/plain")" = "$expected" ]; then pass; else
 	fail "table with every state" "expected:" "$expected" "got:" "$(cat "$TMP/plain")"
 fi
 
+# --- colour and character set ----------------------------------------------
+
+# $d is the "every state" directory from above.
+expect_exit "stdout is not a terminal: no colour" 0 "$SVS" -d "$d"
+expect_nomatch "no escape sequences when piped" out "$ESC"
+
+expect_exit "-c always" 0 "$SVS" -c always -d "$d"
+expect_match "-c always colours the output" out "^ $ESC\\[0;32m✔$ESC\\[0m alpha "
+expect_match "-c always: header is bold" out "^$ESC\\[1m   SERVICE .* LOG$ESC\\[0m\$"
+if [ "$(cat "$TMP/plain")" = "$expected" ]; then pass; else
+	fail "colour does not change the layout" "got:" "$(cat "$TMP/plain")"
+fi
+
+expect_exit "NO_COLOR with -c always" 0 env NO_COLOR=1 "$SVS" -c always -d "$d"
+expect_match "an explicit -c always wins over NO_COLOR" out "$ESC"
+
+expect_exit "-c never" 0 "$SVS" -c never -d "$d"
+expect_nomatch "-c never" out "$ESC"
+
+expect_exit "-c with a bad value" 1 "$SVS" -c sometimes -d "$d"
+
+# With a terminal on stdout. script(1) provides one, where it is installed.
+if script -qec true /dev/null >/dev/null 2>&1; then
+	on_tty() {
+		script -qec "$*" /dev/null
+	}
+	expect_exit "terminal: colour" 0 on_tty "$SVS" -d "$d"
+	expect_match "colour on a terminal" out "$ESC\\[0;32m"
+	expect_exit "terminal, NO_COLOR" 0 on_tty env NO_COLOR=1 "$SVS" -d "$d"
+	expect_nomatch "NO_COLOR turns colour off" out "$ESC\\[0;32m"
+	expect_exit "terminal, NO_COLOR empty" 0 on_tty env NO_COLOR= "$SVS" -d "$d"
+	expect_match "an empty NO_COLOR is ignored" out "$ESC\\[0;32m"
+	expect_exit "terminal, TERM=dumb" 0 on_tty env TERM=dumb "$SVS" -d "$d"
+	expect_nomatch "TERM=dumb turns colour off" out "$ESC\\[0;32m"
+	expect_exit "terminal, -c never" 0 on_tty "$SVS" -c never -d "$d"
+	expect_nomatch "-c never on a terminal" out "$ESC\\[0;32m"
+else
+	echo "note: script(1) not available; colour-on-terminal tests skipped"
+fi
+
+ascii_expected=$(
+	printf "   SERVICE  A  %-${pidw}s  USER       TIME   LOG\n" PID
+	printf " + alpha    +  %-${pidw}s  %-10s 1m     +\n" $$ "$user"
+	printf " X bravo    +  %-${pidw}s  ---        1m     -\n" ---
+	printf " . charlie  -  %-${pidw}s  ---        1h     . -\n" ---
+	printf " f delta    -  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " p echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " v foxtrot  +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " o golf     +  %-${pidw}s  ---        --     o -\n" ---
+	printf " ? hotel    -  %-${pidw}s  ---        --     -\n" ---
+)
+expect_exit "-a" 0 "$SVS" -a -d "$d"
+expect_out "-a: ASCII indicators" "$ascii_expected"
+expect_exit "LC_ALL=C" 0 env LC_ALL=C "$SVS" -d "$d"
+expect_out "no UTF-8 locale: ASCII indicators" "$ascii_expected"
+expect_exit "TERM=linux" 0 env TERM=linux "$SVS" -d "$d"
+expect_out "Linux console: ASCII indicators" "$ascii_expected"
+
+d=$(newdir cs-names)
+mksv "$d" über
+mksv "$d" uber
+expect_exit "non-ASCII name, ASCII output" 0 "$SVS" -a -d "$d"
+expect_match "non-ASCII bytes in a name are replaced" out '^ \+ \?\?ber +\+ '
+if LC_ALL=C grep -q '[^ -~]' "$TMP/out"; then
+	fail "ASCII output is pure ASCII" "$(cat "$TMP/out")"
+else
+	pass
+fi
+
 summary

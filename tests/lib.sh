@@ -13,6 +13,23 @@
 
 : "${SVS:?SVS must point to the svs binary}"
 
+# A fixed environment: the tests expect UTF-8 output unless they say
+# otherwise, and no colour settings leaking in from the caller.
+unset NO_COLOR LANG LANGUAGE SVDIR
+TERM=xterm
+export TERM
+for _loc in C.UTF-8 C.utf8 en_US.UTF-8; do
+	if [ "$(LC_ALL=$_loc locale charmap 2>/dev/null)" = UTF-8 ]; then
+		LC_ALL=$_loc
+		break
+	fi
+done
+if [ -z "${LC_ALL:-}" ]; then
+	echo "tests: no UTF-8 locale found (tried C.UTF-8, en_US.UTF-8)" >&2
+	exit 1
+fi
+export LC_ALL
+
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/svs-test.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT
 trap 'exit 1' INT TERM HUP
