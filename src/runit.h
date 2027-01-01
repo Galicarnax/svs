@@ -21,13 +21,18 @@ struct sv_status
     enum sv_state state;
     int finish;       // paused or stopping while in the finish script
     pid_t pid;        // 0 if there is no process
-    int normally_up;  // no `down` file: started on boot (not set if unknown)
+    int boot_known;   // normally_up is valid
+    int normally_up;  // no `down` file: started on boot
     long long since;  // Unix time of the last state change
     int err;          // errno, when state is SV_UNKNOWN
 };
 
 // Read the status of the service whose directory is open at dirfd.
 // Always fills in every field of *st.
+//
+// The `down` file lies in the service directory itself, so boot_known and
+// normally_up can be set even when the state is SV_UNKNOWN: typically for
+// a user who may not enter supervise/.
 void runit_read(int dirfd, struct sv_status *st);
 
 #endif

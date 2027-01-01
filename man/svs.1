@@ -141,7 +141,9 @@ if it is,
 .Ql -
 if it has a
 .Pa down
-file.
+file,
+.Ql \&?
+if that cannot be told.
 .It Sy PID
 The process ID of the run script (or finish script), or
 .Ql ---
@@ -244,6 +246,12 @@ system can only be examined by root.
 Run by another user,
 .Nm
 shows them as unknown.
+Only the
+.Sy A
+column is filled in, as the
+.Pa down
+file is outside
+.Pa supervise .
 .Pp
 A check is a snapshot.
 A service that runs for a few seconds and then dies is

@@ -98,13 +98,7 @@ void runit_read(int dirfd, struct sv_status *st)
     memset(st, 0, sizeof(*st));
     st->state = SV_UNKNOWN;
 
-    int alive = supervised(dirfd);
-    if (alive == -1)
-    {
-        st->err = errno;
-        return;
-    }
-
+    // First the one thing that needs no access to supervise/.
     struct stat sb;
     if (fstatat(dirfd, "down", &sb, 0) == 0)
     {
@@ -115,6 +109,14 @@ void runit_read(int dirfd, struct sv_status *st)
         st->normally_up = 1;
     }
     else
+    {
+        st->err = errno;
+        return;
+    }
+    st->boot_known = 1;
+
+    int alive = supervised(dirfd);
+    if (alive == -1)
     {
         st->err = errno;
         return;

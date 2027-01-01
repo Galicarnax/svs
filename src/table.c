@@ -184,7 +184,7 @@ static void log_cell(const struct term *t, const struct service *sv)
     }
     indicator_cell(t, &sv->log, 0);
     // A log service that is not started on boot.
-    if (sv->log.state != SV_UNKNOWN && !sv->log.normally_up) fputs(" -", stdout);
+    if (sv->log.boot_known && !sv->log.normally_up) fputs(" -", stdout);
 }
 
 static void row(const struct term *t, const struct service *sv, int name_w, int pid_w, long long now)
@@ -197,10 +197,10 @@ static void row(const struct term *t, const struct service *sv, int name_w, int 
     name_cell(t, live ? C_NONE : C_ITALIC, sv->name, name_w + 2);
 
     // Started on boot?
-    if (st->state == SV_UNKNOWN)
-        ascii_cell(t, C_GRAY, "-", 3);
-    else
+    if (st->boot_known)
         ascii_cell(t, st->normally_up ? C_YELLOW : C_GRAY, st->normally_up ? "+" : "-", 3);
+    else
+        ascii_cell(t, C_GRAY, "?", 3);
 
     if (has_process(st))
     {

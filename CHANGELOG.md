@@ -36,6 +36,9 @@ are listed first.
   and on the Linux console.
 - Long forms of all options, including `--help` and `--version`.
 - A hint on stderr when services cannot be read for lack of permission.
+- The `A` column, and the `-` mark of a log service, are shown for
+  services whose status cannot be read, as long as the service directory
+  itself can. Where even that is unknown, `A` shows `?`.
 - Manual page `svs(1)`.
 - Test suite (`make check`), including a test against a real `runsvdir`
   when runit is installed.

@@ -61,7 +61,7 @@ expect_exit "a symlink to a service directory is followed" 2 "$SVS" -q -d "$d"
 d=$(newdir scan-dangling)
 ln -s /nonexistent/target "$d/dangling"
 expect_exit "table with a dangling symlink" 0 "$SVS" -d "$d"
-expect_match "dangling symlink is listed as unknown" plain '^ \? dangling '
+expect_match "dangling symlink is listed as unknown" plain '^ \? dangling +\? +--- '
 
 d=$(newdir scan-sorted)
 for n in delta alpha charlie bravo; do mksv "$d" "$n"; done
@@ -100,14 +100,18 @@ mksv "$d" nolog
 mksv "$d" newlog
 mkdir "$d/newlog/log"
 mksv "$d" badlog
-mksv "$d/badlog" log down=1
+mksv "$d/badlog" log
 printf 'garbage' >"$d/badlog/log/supervise/status"
+mksv "$d" badlogdown
+mksv "$d/badlogdown" log down=1
+printf 'garbage' >"$d/badlogdown/log/supervise/status"
 expect_exit "table with log services" 0 "$SVS" -d "$d"
 expect_match "running log service" plain '^ ✔ haslog .* ✔$'
 expect_match "log service with a down file is marked" plain '^ ✔ logdown .* ✔ -$'
 expect_match "no log service" plain '^ ✔ nolog .* -$'
 expect_match "log directory without a supervisor" plain '^ ✔ newlog .* ○$'
 expect_match "unreadable log service has no stray mark" plain '^ ✔ badlog .* \?$'
+expect_match "unreadable log service with a down file is marked" plain '^ ✔ badlogdown .* \? -$'
 
 # --- states --------------------------------------------------------------------
 
@@ -270,7 +274,7 @@ expected=$(
 	printf " ⏸ echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " ▼ foxtrot  +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " ○ golf     +  %-${pidw}s  ---        --     ○ -\n" ---
-	printf " ? hotel    -  %-${pidw}s  ---        --     -\n" ---
+	printf " ? hotel    +  %-${pidw}s  ---        --     -\n" ---
 )
 if [ "$(cat "$TMP/plain")" = "$expected" ]; then pass; else
 	fail "table with every state" "expected:" "$expected" "got:" "$(cat "$TMP/plain")"
@@ -324,7 +328,7 @@ ascii_expected=$(
 	printf " p echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " v foxtrot  +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " o golf     +  %-${pidw}s  ---        --     o -\n" ---
-	printf " ? hotel    -  %-${pidw}s  ---        --     -\n" ---
+	printf " ? hotel    +  %-${pidw}s  ---        --     -\n" ---
 )
 expect_exit "-a" 0 "$SVS" -a -d "$d"
 expect_out "-a: ASCII indicators" "$ascii_expected"
@@ -433,17 +437,23 @@ expect_out "-l: unsupervised service" "unsupervised alpha"
 if [ "$(id -u)" != 0 ]; then
 	d=$(newdir perm-hint)
 	mksv "$d" locked
+	mksv "$d" lockeddown down=1
+	mksv "$d/lockeddown" log down=1
 	mksv "$d" open
-	chmod 000 "$d/locked/supervise"
+	chmod 000 "$d/locked/supervise" "$d/lockeddown/supervise" "$d/lockeddown/log/supervise"
 	expect_exit "unreadable service: table" 0 "$SVS" -d "$d"
+	# The down file is outside supervise/, so column A is still known.
+	expect_match "no permission, no down file: A is +" out '^ \? locked +\+ +--- +--- +-- +-$'
+	expect_match "no permission, down file: A is -" out '^ \? lockeddown +- +--- +--- +-- +\? -$'
 	expect_err_lines "one hint on stderr" 1
 	expect_match "hint mentions permission" err '^svs: permission denied'
 	expect_exit "unreadable service: -q" 3 "$SVS" -q -d "$d"
 	expect_err_lines "-q stays silent" 0
 	expect_exit "unreadable service: -l" 3 "$SVS" -l -d "$d"
-	expect_out "-l names it" "unknown locked"
+	expect_out "-l names them" "unknown locked
+unknown lockeddown"
 	expect_err_lines "-l: no hint" 0
-	chmod 700 "$d/locked/supervise"
+	chmod 700 "$d/locked/supervise" "$d/lockeddown/supervise" "$d/lockeddown/log/supervise"
 fi
 expect_exit "no hint when everything is readable" 0 "$SVS" -d "$(newdir perm-none)"
 expect_err_lines "no hint" 0
