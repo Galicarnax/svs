@@ -135,6 +135,22 @@ int svdir_scan(const char *path, struct svdir *dir)
     return 0;
 }
 
+static int failed_with(const struct sv_status *st, int err)
+{
+    return st->state == SV_UNKNOWN && st->err == err;
+}
+
+int svdir_has_error(const struct svdir *dir, int err)
+{
+    for (size_t i = 0; i < dir->count; i++)
+    {
+        const struct service *sv = &dir->services[i];
+        if (failed_with(&sv->status, err)) return 1;
+        if (sv->has_log && failed_with(&sv->log, err)) return 1;
+    }
+    return 0;
+}
+
 void svdir_free(struct svdir *dir)
 {
     for (size_t i = 0; i < dir->count; i++) free(dir->services[i].name);

@@ -27,6 +27,9 @@ struct svdir
 // as SV_UNKNOWN: it is most likely a service someone meant to enable.
 int svdir_scan(const char *path, struct svdir *dir);
 
+// Whether reading any service, or its log service, failed with errno err.
+int svdir_has_error(const struct svdir *dir, int err);
+
 void svdir_free(struct svdir *dir);
 
 #endif

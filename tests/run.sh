@@ -294,7 +294,6 @@ expect_match "an explicit -c always wins over NO_COLOR" out "$ESC"
 expect_exit "-c never" 0 "$SVS" -c never -d "$d"
 expect_nomatch "-c never" out "$ESC"
 
-expect_exit "-c with a bad value" 1 "$SVS" -c sometimes -d "$d"
 
 # With a terminal on stdout. script(1) provides one, where it is installed.
 if script -qec true /dev/null >/dev/null 2>&1; then
@@ -343,5 +342,109 @@ if LC_ALL=C grep -q '[^ -~]' "$TMP/out"; then
 else
 	pass
 fi
+
+# --- command line ----------------------------------------------------------
+
+d=$(newdir cl-ok)
+mksv "$d" one
+
+# Usage errors: exit 100, one message and the usage line, nothing on stdout.
+usage_error() {
+	_what=$1
+	shift
+	expect_exit "$_what: exit status" 100 "$@"
+	expect_out "$_what: nothing on stdout" ""
+	expect_err_lines "$_what: one message and the usage line" 2
+	expect_match "$_what: usage line" err '^usage: svs '
+}
+usage_error "-d without an argument" "$SVS" -d
+usage_error "unknown option" "$SVS" -x -d "$d"
+usage_error "unknown long option" "$SVS" --bogus -d "$d"
+usage_error "stray operand" "$SVS" -d "$d" sshd
+usage_error "-q with -l" "$SVS" -q -l -d "$d"
+usage_error "bad -c value" "$SVS" -c sometimes -d "$d"
+usage_error "empty -d" "$SVS" -d ""
+usage_error "empty SVDIR" env SVDIR= "$SVS"
+
+# Run-time errors: exit 111 and one message.
+expect_exit "missing directory" 111 "$SVS" -d "$TMP/nonexistent"
+expect_err_lines "missing directory: one message" 1
+expect_match "missing directory: message names it" err "^svs: cannot read $TMP/nonexistent: "
+expect_exit "missing directory, -q" 111 "$SVS" -q -d "$TMP/nonexistent"
+expect_exit "not a directory" 111 "$SVS" -d "$d/one/supervise/status"
+if [ -c /dev/full ]; then
+	"$SVS" -d "$d" >/dev/full 2>"$TMP/err"
+	if [ $? = 111 ]; then pass; else fail "write error on stdout is reported"; fi
+fi
+
+expect_exit "--help" 0 "$SVS" --help
+expect_match "--help prints the usage" out '^Usage: svs '
+expect_err_lines "--help: nothing on stderr" 0
+expect_exit "-h" 0 "$SVS" -h
+expect_match "-h prints the usage" out '^Usage: svs '
+expect_exit "--version" 0 "$SVS" --version
+expect_match "--version" out '^svs version [0-9]'
+expect_exit "-v" 0 "$SVS" -v
+expect_match "-v" out '^svs version [0-9]'
+
+expect_exit "long options" 0 "$SVS" --dir="$d" --color=never --ascii
+expect_match "long options give the table" out '^ \+ one '
+expect_exit "--quiet" 0 "$SVS" --quiet --dir "$d"
+expect_out "--quiet prints nothing" ""
+
+# --- list mode -------------------------------------------------------------
+
+expect_exit "-l: all well" 0 "$SVS" -l -d "$d"
+expect_out "-l: nothing to list" ""
+
+d=$(newdir ls-empty)
+expect_exit "-l: empty directory" 1 "$SVS" -l -d "$d"
+expect_out "-l: empty directory lists nothing" ""
+
+d=$(newdir ls-mixed)
+mksv "$d" alpha
+mksv "$d" bravo state=down want=u
+mksv "$d" charlie
+mksv "$d/charlie" log state=down want=u
+mksv "$d" delta ok=0
+mksv "$d/delta" log state=down want=u
+mksv "$d" echo
+printf 'garbage' >"$d/echo/supervise/status"
+mksv "$d" foxtrot state=down want=d down=1
+mksv "$d" "$(printf 'go\nlf')" state=down want=u
+expect_exit "-l: failures and unknowns" 2 "$SVS" -l -d "$d"
+expect_out "-l: one line per problem" "fail bravo
+fail charlie/log
+unsupervised delta
+unknown echo
+fail go?lf"
+expect_exit "--list" 2 "$SVS" --list -d "$d"
+expect_lines "--list is -l" 5
+expect_exit "-q agrees with -l" 2 "$SVS" -q -d "$d"
+
+d=$(newdir ls-unknown)
+mksv "$d" alpha ok=0
+expect_exit "-l: only unknowns" 3 "$SVS" -l -d "$d"
+expect_out "-l: unsupervised service" "unsupervised alpha"
+
+# --- permission hint -------------------------------------------------------
+
+if [ "$(id -u)" != 0 ]; then
+	d=$(newdir perm-hint)
+	mksv "$d" locked
+	mksv "$d" open
+	chmod 000 "$d/locked/supervise"
+	expect_exit "unreadable service: table" 0 "$SVS" -d "$d"
+	expect_err_lines "one hint on stderr" 1
+	expect_match "hint mentions permission" err '^svs: permission denied'
+	expect_exit "unreadable service: -q" 3 "$SVS" -q -d "$d"
+	expect_err_lines "-q stays silent" 0
+	expect_exit "unreadable service: -l" 3 "$SVS" -l -d "$d"
+	expect_out "-l names it" "unknown locked"
+	expect_err_lines "-l: no hint" 0
+	chmod 700 "$d/locked/supervise"
+fi
+expect_exit "no hint when everything is readable" 0 "$SVS" -d "$(newdir perm-none)"
+expect_err_lines "no hint" 0
 
 summary
