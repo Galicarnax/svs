@@ -1,0 +1,260 @@
+.Dd January 1, 2027
+.Dt SVS 1
+.Os
+.Sh NAME
+.Nm svs
+.Nd show the status of runit services
+.Sh SYNOPSIS
+.Nm
+.Op Fl d Ar dir
+.Op Fl q | l
+.Op Fl c Ar when
+.Op Fl a
+.Nm
+.Fl h | v
+.Sh DESCRIPTION
+.Nm
+shows the status of every service in a
+.Xr runit 8
+service directory.
+It reads the
+.Pa supervise/status
+file that
+.Xr runsv 8
+keeps for each service; it does not run
+.Xr sv 8 .
+.Pp
+Without options,
+.Nm
+prints a table with one row for each service.
+With
+.Fl q
+or
+.Fl l
+it checks the services and reports through its exit status, for use in
+scripts and
+.Xr cron 8
+jobs.
+.Pp
+Like
+.Xr runsvdir 8 ,
+.Nm
+ignores entries whose names start with a dot and entries that are not
+directories.
+A symbolic link that does not resolve is listed as a service that cannot
+be read.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl d Ar dir , Fl -dir Ns = Ns Ar dir
+Look at the services in
+.Ar dir .
+The default is the value of
+.Ev SVDIR ,
+or
+.Pa /var/service
+if that is not set.
+.It Fl q , Fl -quiet
+Print nothing.
+The exit status tells the result; see
+.Sx EXIT STATUS .
+.It Fl l , Fl -list
+Like
+.Fl q ,
+but print one line for each service that is not well: a word, a space,
+and the name of the service.
+The word is
+.Ql fail
+for a service that is down but should be up,
+.Ql unsupervised
+for a service that has no
+.Xr runsv 8 ,
+and
+.Ql unknown
+for a service that cannot be read.
+A log service is named
+.Ar service Ns Pa /log .
+Nothing is printed when all is well.
+.It Fl c Ar when , Fl -color Ns = Ns Ar when
+Colour the table
+.Cm always ,
+.Cm never ,
+or
+.Cm auto
+(the default): only if standard output is a terminal,
+.Ev NO_COLOR
+is not set, and
+.Ev TERM
+is set to something other than
+.Ql dumb .
+.It Fl a , Fl -ascii
+Use only ASCII characters in the table.
+This is the default when the character set of the locale is not UTF-8
+and on the Linux console.
+.It Fl h , Fl -help
+Print a summary of the options and exit.
+.It Fl v , Fl -version
+Print the version and exit.
+.El
+.Ss The table
+The first column shows the state of the service:
+.Bl -column "UTF-8" "ASCII" "description" -offset indent
+.It Sy UTF-8 Ta Sy ASCII Ta Sy State
+.It ✔ Ta + Ta running
+.It ✘ Ta X Ta failed: down, but should be up
+.It ■ Ta \&. Ta stopped: down, and meant to be
+.It ▽ Ta f Ta finishing: the finish script is running
+.It ⏸ Ta p Ta paused
+.It ▼ Ta v Ta stopping
+.It ○ Ta o Ta unsupervised: no runsv is running for it
+.It ? Ta ? Ta unknown: cannot be read
+.El
+.Pp
+A service is
+.Dq stopping
+when it has been told to go down and is still running: TERM has been
+sent to it, or its finish script is running.
+A service started with
+.Ql sv once
+is shown as running.
+.Pp
+A service is
+.Dq unsupervised
+when no
+.Xr runsv 8
+process holds its
+.Pa supervise/ok
+open.
+Its status file, if there is one, is left over from a supervisor that
+has gone and is not shown.
+.Pp
+The other columns are:
+.Bl -tag -width "SERVICE"
+.It Sy SERVICE
+The name of the service.
+Control characters in it are shown as
+.Ql \&? .
+.It Sy A
+Whether the service is started on boot:
+.Ql +
+if it is,
+.Ql -
+if it has a
+.Pa down
+file.
+.It Sy PID
+The process ID of the run script (or finish script), or
+.Ql ---
+if there is no process.
+.It Sy USER
+The user the process runs as.
+.It Sy TIME
+The time since the state last changed, with a unit:
+.Cm s , m , h , d , w ,
+.Cm M
+(months of 30 days) or
+.Cm y
+(years of 365 days).
+.It Sy LOG
+The state of the log service, with the indicators above, or
+.Ql -
+if the service has none.
+A second
+.Ql -
+follows if the log service has a
+.Pa down
+file.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "NO_COLOR"
+.It Ev SVDIR
+The service directory, unless
+.Fl d
+is given.
+.It Ev NO_COLOR
+If set and not empty, the table is not coloured, unless
+.Fl c Cm always
+is given.
+.It Ev TERM
+See
+.Fl c
+and
+.Fl a .
+.It Ev LC_ALL , LC_CTYPE , LANG
+The character set of the locale decides between the UTF-8 and the ASCII
+indicators.
+.El
+.Sh EXIT STATUS
+With
+.Fl q
+or
+.Fl l ,
+the first of these that applies:
+.Pp
+.Bl -tag -width "111" -compact
+.It 1
+The service directory holds no services.
+.It 2
+At least one service, or log service, is down but should be up.
+.It 3
+At least one service, or log service, is unsupervised or cannot be read.
+.It 0
+Otherwise: every service is running, paused, stopping, finishing or
+stopped.
+.El
+.Pp
+Without them, 0 if the table was printed.
+.Pp
+In all cases:
+.Pp
+.Bl -tag -width "111" -compact
+.It 100
+Usage error.
+.It 111
+The service directory cannot be read, or writing the output failed.
+.El
+.Sh EXAMPLES
+Show the services of the current user's own service directory:
+.Pp
+.Dl $ svs -d ~/service
+.Pp
+A
+.Xr cron 8
+job that sends mail naming the services that are not well, and is
+silent otherwise:
+.Pp
+.Dl */10 * * * * svs -l
+.Pp
+In a script:
+.Bd -literal -offset indent
+if ! svs -q; then
+	echo "some service needs attention"
+fi
+.Ed
+.Sh SEE ALSO
+.Xr sv 8 ,
+.Xr runsv 8 ,
+.Xr runsvdir 8
+.Sh CAVEATS
+.Xr runsv 8
+creates
+.Pa supervise
+directories that only their owner can enter, so the services of the
+system can only be examined by root.
+Run by another user,
+.Nm
+shows them as unknown.
+.Pp
+A check is a snapshot.
+A service that runs for a few seconds and then dies is
+.Dq running
+most of the time, and a single check can miss that it keeps failing.
+The
+.Sy TIME
+column of the table shows it: the time never grows.
+.Pp
+The
+.Sy USER
+column is read from
+.Pa /proc
+and needs Linux.

@@ -1,10 +1,11 @@
-VERSION = 0.0.1
+VERSION = 0.1.0
 
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
+MANDIR ?= $(PREFIX)/share/man
 
 # `make SAN=1` builds an instrumented binary in its own directory.
 ifdef SAN
@@ -39,12 +40,13 @@ check: $(BIN)
 
 .PHONY: install
 install: $(BIN)
-	install -d $(DESTDIR)$(BINDIR)
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
 	install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/svs
+	install -m 644 man/svs.1 $(DESTDIR)$(MANDIR)/man1/svs.1
 
 .PHONY: uninstall
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/svs
+	rm -f $(DESTDIR)$(BINDIR)/svs $(DESTDIR)$(MANDIR)/man1/svs.1
 
 .PHONY: clean
 clean:
