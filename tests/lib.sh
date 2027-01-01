@@ -13,22 +13,11 @@
 
 : "${SVS:?SVS must point to the svs binary}"
 
-# A fixed environment: the tests expect UTF-8 output unless they say
-# otherwise, and no colour settings leaking in from the caller.
-unset NO_COLOR LANG LANGUAGE SVDIR
+# A fixed environment: no colour or directory settings leaking in from the
+# caller. The locale is chosen further down.
+unset NO_COLOR LANG LANGUAGE LC_ALL LC_CTYPE SVDIR
 TERM=xterm
 export TERM
-for _loc in C.UTF-8 C.utf8 en_US.UTF-8; do
-	if [ "$(LC_ALL=$_loc locale charmap 2>/dev/null)" = UTF-8 ]; then
-		LC_ALL=$_loc
-		break
-	fi
-done
-if [ -z "${LC_ALL:-}" ]; then
-	echo "tests: no UTF-8 locale found (tried C.UTF-8, en_US.UTF-8)" >&2
-	exit 1
-fi
-export LC_ALL
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/svs-test.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT
@@ -123,6 +112,22 @@ mksv() {
 		: >"$_dir/down"
 	fi
 }
+
+# The tests expect UTF-8 output unless they say otherwise, so they need a
+# UTF-8 locale. Which names exist depends on the C library; svs itself is
+# asked, since not every system has locale(1).
+mksv "$TMP/locale-probe" svc
+for _loc in C.UTF-8 C.utf8 en_US.UTF-8; do
+	if LC_ALL=$_loc "$SVS" -d "$TMP/locale-probe" 2>/dev/null | grep -q '✔'; then
+		LC_ALL=$_loc
+		export LC_ALL
+		break
+	fi
+done
+if [ -z "${LC_ALL:-}" ]; then
+	echo "tests: no UTF-8 locale found (tried C.UTF-8 and en_US.UTF-8)" >&2
+	exit 1
+fi
 
 # newdir NAME: create an empty service directory and print its path
 newdir() {

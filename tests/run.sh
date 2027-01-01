@@ -244,8 +244,9 @@ fi
 # The whole table, for one service in each state.
 user=$(id -un 2>/dev/null || id -u)
 if [ ${#user} -gt 10 ]; then user="$(printf '%.9s' "$user")~"; fi
+self=$$
 pidw=5
-if [ ${#$} -gt 5 ]; then pidw=${#$}; fi
+if [ ${#self} -gt 5 ]; then pidw=${#self}; fi
 d=$(newdir tb-golden)
 mksv "$d" alpha
 mksv "$d/alpha" log
