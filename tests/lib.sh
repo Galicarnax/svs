@@ -127,13 +127,17 @@ fail() {
 	done
 }
 
+ESC=$(printf '\033')
+
 # expect_exit DESCRIPTION CODE COMMAND...
 # Runs the command with stdout and stderr captured in $TMP/out and $TMP/err.
+# $TMP/plain is stdout with colour escapes removed.
 expect_exit() {
 	_desc=$1 _code=$2
 	shift 2
 	"$@" >"$TMP/out" 2>"$TMP/err"
 	_got=$?
+	sed "s/$ESC\\[[0-9;]*m//g" "$TMP/out" >"$TMP/plain"
 	if [ "$_got" = "$_code" ]; then
 		pass
 	else
@@ -160,7 +164,18 @@ expect_err_lines() {
 	fi
 }
 
-# expect_match DESCRIPTION FILE ERE / expect_nomatch: grep -E on out or err
+# expect_lines DESCRIPTION N: stdout of the last expect_exit has N lines
+expect_lines() {
+	_n=$(($(wc -l <"$TMP/out")))
+	if [ "$_n" = "$2" ]; then
+		pass
+	else
+		fail "$1" "expected $2 line(s) on stdout, got $_n"
+	fi
+}
+
+# expect_match DESCRIPTION FILE ERE / expect_nomatch: grep -E on out, plain
+# or err
 expect_match() {
 	if grep -Eq -- "$3" "$TMP/$2"; then
 		pass
