@@ -11,7 +11,8 @@ enum sv_state
     SV_STOPPED,   // down, and wants to be down
     SV_FINISHING, // the finish script is running
     SV_PAUSED,    // run or finish, paused
-    SV_STOPPING,  // run or finish, wants to be down
+    SV_STOPPING,  // on its way down: TERM sent, or finish script running
+    SV_UNSUPERVISED, // no runsv is running for it
     SV_UNKNOWN,   // could not be read; see err
 };
 
@@ -20,7 +21,7 @@ struct sv_status
     enum sv_state state;
     int finish;       // paused or stopping while in the finish script
     pid_t pid;        // 0 if there is no process
-    int normally_up;  // no `down` file: started on boot
+    int normally_up;  // no `down` file: started on boot (not set if unknown)
     long long since;  // Unix time of the last state change
     int err;          // errno, when state is SV_UNKNOWN
 };

@@ -97,12 +97,93 @@ mksv "$d/haslog" log
 mksv "$d" logdown
 mksv "$d/logdown" log state=run down=1
 mksv "$d" nolog
+mksv "$d" newlog
+mkdir "$d/newlog/log"
 mksv "$d" badlog
-mkdir "$d/badlog/log"
+mksv "$d/badlog" log down=1
+printf 'garbage' >"$d/badlog/log/supervise/status"
 expect_exit "table with log services" 0 "$SVS" -d "$d"
 expect_match "running log service" plain '^ ✔ haslog .* ✔$'
 expect_match "log service with a down file is marked" plain '^ ✔ logdown .* ✔ -$'
 expect_match "no log service" plain '^ ✔ nolog .* -$'
+expect_match "log directory without a supervisor" plain '^ ✔ newlog .* ○$'
 expect_match "unreadable log service has no stray mark" plain '^ ✔ badlog .* \?$'
+
+# --- states --------------------------------------------------------------------
+
+# A status file says "run", but no runsv holds supervise/ok: the supervisor
+# is gone and the file is stale.
+d=$(newdir st-stale)
+mksv "$d" stale ok=0
+expect_exit "stale status: -q" 3 "$SVS" -q -d "$d"
+expect_exit "stale status: table" 0 "$SVS" -d "$d"
+expect_match "stale status is shown as unsupervised" plain '^ ○ stale '
+
+d=$(newdir st-new)
+mkdir "$d/fresh"
+expect_exit "directory runsv has not picked up yet: table" 0 "$SVS" -d "$d"
+expect_match "directory without supervise/ is unsupervised" plain '^ ○ fresh '
+
+d=$(newdir st-want)
+mksv "$d" once state=run want=d
+mksv "$d" stopping state=run want=d term=1
+mksv "$d" restarting state=run want=u term=1
+mksv "$d" finishdown state=finish want=d
+mksv "$d" finishing state=finish want=u
+mksv "$d" paused state=run paused=1 want=d term=1
+expect_exit "want/TERM combinations: table" 0 "$SVS" -d "$d"
+expect_match "sv once: running, not stopping" plain '^ ✔ once '
+expect_match "want down and TERM sent: stopping" plain '^ ▼ stopping '
+expect_match "TERM sent but wants up (restart): running" plain '^ ✔ restarting '
+expect_match "finish script with want down: stopping" plain '^ ▼ finishdown '
+expect_match "finish script: finishing" plain '^ ▽ finishing '
+expect_match "paused wins over stopping" plain '^ ⏸ paused '
+expect_exit "none of these is a failure" 0 "$SVS" -q -d "$d"
+
+d=$(newdir st-garbage)
+mksv "$d" short
+printf 'x' >"$d/short/supervise/status"
+mksv "$d" long
+printf 'xxxxxxxxxxxxxxxxxxxxxxxxx' >"$d/long/supervise/status"
+mksv "$d" badstate state=7
+mksv "$d" nostatus status=0
+expect_exit "malformed status files: table" 0 "$SVS" -d "$d"
+expect_match "short status file" plain '^ \? short '
+expect_match "long status file" plain '^ \? long '
+expect_match "state byte out of range" plain '^ \? badstate '
+expect_match "supervised but no status file" plain '^ \? nostatus '
+expect_exit "malformed status files: -q" 3 "$SVS" -q -d "$d"
+
+if [ "$(id -u)" != 0 ]; then
+	d=$(newdir st-perm)
+	mksv "$d" locked
+	chmod 000 "$d/locked/supervise"
+	expect_exit "no permission: table" 0 "$SVS" -d "$d"
+	expect_match "unreadable supervise/ is unknown" plain '^ \? locked '
+	expect_exit "no permission: -q" 3 "$SVS" -q -d "$d"
+	chmod 700 "$d/locked/supervise"
+fi
+
+# --- check mode: log services -------------------------------------------------
+
+d=$(newdir ql-fail)
+mksv "$d" svc
+mksv "$d/svc" log state=down want=u
+expect_exit "-q: failed log service is a failure" 2 "$SVS" -q -d "$d"
+
+d=$(newdir ql-stale)
+mksv "$d" svc
+mksv "$d/svc" log ok=0
+expect_exit "-q: unsupervised log service" 3 "$SVS" -q -d "$d"
+
+d=$(newdir ql-stopped)
+mksv "$d" svc
+mksv "$d/svc" log state=down want=d down=1
+expect_exit "-q: log service stopped on purpose is fine" 0 "$SVS" -q -d "$d"
+
+d=$(newdir ql-parent)
+mksv "$d" svc ok=0
+mksv "$d/svc" log state=down want=u
+expect_exit "-q: log of an unsupervised service is not judged" 3 "$SVS" -q -d "$d"
 
 summary

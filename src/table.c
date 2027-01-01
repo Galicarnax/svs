@@ -36,6 +36,8 @@ static const char *status_indicator(const struct sv_status *st)
         return st->finish ? MAGENTA "⏸" NC : ORANGE "⏸" NC;
     case SV_STOPPING:
         return st->finish ? MAGENTA "▼" NC : ORANGE "▼" NC;
+    case SV_UNSUPERVISED:
+        return RED "○" NC;
     case SV_UNKNOWN:
         break;
     }
@@ -96,10 +98,10 @@ void table_print(const struct svdir *dir)
         const struct service *sv = &dir->services[i];
         const struct sv_status *S = &sv->status;
 
-        if (S->state == SV_UNKNOWN)
+        if (S->state == SV_UNKNOWN || S->state == SV_UNSUPERVISED)
         {
-            printf(RED " ?" NC ITALIC " %-*s " GRAY "-  %-6s %-10s %-6s %-3s\n" NC, max_length, sv->name, "---", "---",
-                   "--", "-");
+            printf(RED " %s" NC ITALIC " %-*s " GRAY "-  %-6s %-10s %-6s %-3s\n" NC,
+                   S->state == SV_UNKNOWN ? "?" : "○", max_length, sv->name, "---", "---", "--", "-");
             continue;
         }
 

@@ -51,7 +51,12 @@ static ssize_t read_full(int fd, unsigned char *buf, size_t size)
     return (ssize_t)got;
 }
 
-static enum sv_state derive_state(int phase, int paused, int want_up)
+// `sv once` leaves a service running with "want down", so that alone does
+// not mean it is stopping. While the run script is alive, it is stopping
+// only if TERM has been sent to it. runsv clears the TERM flag when the
+// process exits; a finish script running with "want down" is the tail end
+// of a stop.
+static enum sv_state derive_state(int phase, int paused, int want_up, int term_sent)
 {
     switch (phase)
     {
@@ -59,7 +64,7 @@ static enum sv_state derive_state(int phase, int paused, int want_up)
         return want_up ? SV_FAILED : SV_STOPPED;
     case PHASE_RUN:
         if (paused) return SV_PAUSED;
-        if (!want_up) return SV_STOPPING;
+        if (!want_up && term_sent) return SV_STOPPING;
         return SV_RUNNING;
     case PHASE_FINISH:
         if (paused) return SV_PAUSED;
@@ -70,10 +75,56 @@ static enum sv_state derive_state(int phase, int paused, int want_up)
     }
 }
 
+// Is a runsv process supervising this directory? runsv keeps the FIFO
+// supervise/ok open for reading, so opening it for writing without
+// blocking succeeds only while runsv is alive. This is the test sv makes;
+// without it a status file left behind by a dead runsv reads as healthy.
+// Returns 1, 0, or -1 with errno set.
+static int supervised(int dirfd)
+{
+    int fd = openat(dirfd, "supervise/ok", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd != -1)
+    {
+        close(fd);
+        return 1;
+    }
+    // ENXIO: nobody has the FIFO open. ENOENT: runsv was never started here.
+    if (errno == ENXIO || errno == ENOENT) return 0;
+    return -1;
+}
+
 void runit_read(int dirfd, struct sv_status *st)
 {
     memset(st, 0, sizeof(*st));
     st->state = SV_UNKNOWN;
+
+    int alive = supervised(dirfd);
+    if (alive == -1)
+    {
+        st->err = errno;
+        return;
+    }
+
+    struct stat sb;
+    if (fstatat(dirfd, "down", &sb, 0) == 0)
+    {
+        st->normally_up = 0;
+    }
+    else if (errno == ENOENT)
+    {
+        st->normally_up = 1;
+    }
+    else
+    {
+        st->err = errno;
+        return;
+    }
+
+    if (!alive)
+    {
+        st->state = SV_UNSUPERVISED;
+        return;
+    }
 
     // O_NONBLOCK: never hang on something that is not a regular file.
     int fd = openat(dirfd, "supervise/status", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -99,24 +150,8 @@ void runit_read(int dirfd, struct sv_status *st)
         return;
     }
 
-    struct stat sb;
-    int normally_up;
-    if (fstatat(dirfd, "down", &sb, 0) == 0)
-    {
-        normally_up = 0;
-    }
-    else if (errno == ENOENT)
-    {
-        normally_up = 1;
-    }
-    else
-    {
-        st->err = errno;
-        return;
-    }
-
     int phase = b[19];
-    enum sv_state state = derive_state(phase, b[16] != 0, b[17] == 'u');
+    enum sv_state state = derive_state(phase, b[16] != 0, b[17] == 'u', b[18] != 0);
     if (state == SV_UNKNOWN)
     {
         st->err = EPROTO;
@@ -132,6 +167,5 @@ void runit_read(int dirfd, struct sv_status *st)
     st->state = state;
     st->finish = (phase == PHASE_FINISH);
     st->pid = (pid_t)pid;
-    st->normally_up = normally_up;
     st->since = tai >= TAI_EPOCH ? (long long)(tai - TAI_EPOCH) : 0;
 }
