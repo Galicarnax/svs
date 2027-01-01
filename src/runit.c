@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -115,14 +116,21 @@ void runit_read(int dirfd, struct sv_status *st)
     }
     st->boot_known = 1;
 
+    // Without permission to open supervise/ok the question stays open;
+    // go on and see whether the status itself can be read.
     int alive = supervised(dirfd);
+    int unverified = 0;
     if (alive == -1)
     {
-        st->err = errno;
-        return;
+        if (errno != EACCES)
+        {
+            st->err = errno;
+            return;
+        }
+        unverified = 1;
     }
 
-    if (!alive)
+    if (alive == 0)
     {
         st->state = SV_UNSUPERVISED;
         return;
@@ -165,6 +173,15 @@ void runit_read(int dirfd, struct sv_status *st)
 
     unsigned long pid = 0;
     for (int i = 15; i >= 12; i--) pid = (pid << 8) | b[i];
+
+    // A live runsv records the exit of its process at once. If runsv could
+    // not be checked and the recorded process is gone, the record is stale.
+    // (EPERM means the process exists but belongs to someone else.)
+    if (unverified && phase != PHASE_DOWN && pid > 0 && kill((pid_t)pid, 0) == -1 && errno == ESRCH)
+    {
+        st->state = SV_UNSUPERVISED;
+        return;
+    }
 
     st->state = state;
     st->finish = (phase == PHASE_FINISH);

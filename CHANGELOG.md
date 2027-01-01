@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+### Fixed
+
+- Services were shown as `?` to a user who can read `supervise/` but does
+  not own it, for instance when the directories are opened up to a group.
+  0.1.0 gave up when it could not open `supervise/ok` to check that
+  `runsv` is alive. The recorded status is now shown in that case, as
+  0.0.1 did. If it names a process that no longer exists, the service is
+  reported as unsupervised.
+
 ## 0.1.0 (2027-01-01)
 
 A rework of 0.0.1. Several things a script may rely on have changed; they

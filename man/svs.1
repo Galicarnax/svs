@@ -259,6 +259,21 @@ column is filled in, as the
 file is outside
 .Pa supervise .
 .Pp
+If the
+.Pa supervise
+directories are opened up to other users, through a group for instance,
+.Nm
+shows them the recorded status.
+It cannot check that
+.Xr runsv 8
+is alive, though: that takes write access to
+.Pa supervise/ok ,
+which stays with the owner.
+A status left behind by a dead
+.Xr runsv 8
+is then taken at face value, unless it names a process that no longer
+exists.
+.Pp
 A check is a snapshot.
 A service that runs for a few seconds and then dies is
 .Dq running

@@ -167,7 +167,7 @@ int main(int argc, char *argv[])
     {
         // runsv creates supervise/ with mode 0700, so for system services
         // this is what an ordinary user gets.
-        fprintf(stderr, "svs: permission denied for some services; their status is only readable by their owner\n");
+        fprintf(stderr, "svs: permission denied for some services; their supervise directory is closed to this user\n");
     }
 
     svdir_free(&dir);

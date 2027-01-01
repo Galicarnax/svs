@@ -30,6 +30,13 @@ struct sv_status
 // Read the status of the service whose directory is open at dirfd.
 // Always fills in every field of *st.
 //
+// Whether runsv is alive is tested through supervise/ok, which only the
+// owner of the service may open. A user who can read supervise/status but
+// not open supervise/ok (supervise/ opened up to a group, say) gets the
+// recorded state. It may be left over from a runsv that has died; the one
+// case that can still be caught, a recorded process that no longer exists,
+// is reported as SV_UNSUPERVISED.
+//
 // The `down` file lies in the service directory itself, so boot_known and
 // normally_up can be set even when the state is SV_UNKNOWN: typically for
 // a user who may not enter supervise/.

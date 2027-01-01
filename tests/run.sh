@@ -455,6 +455,40 @@ unknown lockeddown"
 	expect_err_lines "-l: no hint" 0
 	chmod 700 "$d/locked/supervise" "$d/lockeddown/supervise" "$d/lockeddown/log/supervise"
 fi
+# supervise/ can be read, but supervise/ok cannot be opened: the position of
+# a user who was given access to supervise/ through a group. The status is
+# shown as recorded, since runsv cannot be checked.
+if [ "$(id -u)" != 0 ]; then
+	# closed_ok DIR: give the service a supervise/ok nobody may open
+	closed_ok() {
+		mkfifo -m 000 "$1/supervise/ok"
+	}
+	d=$(newdir perm-group)
+	mksv "$d" running ok=0
+	closed_ok "$d/running"
+	mksv "$d" failed ok=0 state=down want=u
+	closed_ok "$d/failed"
+	mksv "$d" disabled ok=0 state=down want=d down=1
+	closed_ok "$d/disabled"
+	mksv "$d" withlog ok=0
+	closed_ok "$d/withlog"
+	mksv "$d/withlog" log ok=0 state=down want=u
+	closed_ok "$d/withlog/log"
+	mksv "$d" gone ok=0 pid=4194303
+	closed_ok "$d/gone"
+	expect_exit "supervise/ok closed, status readable: table" 0 "$SVS" -d "$d"
+	expect_match "running service is shown from its status" out "^ ✓ running +\\+ +$$ "
+	expect_match "failed service is shown from its status" out '^ ✗ failed '
+	expect_match "stopped service is shown from its status" out '^ ■ disabled +- '
+	expect_match "log service is shown from its status" out '^ ✓ withlog .* ✗$'
+	expect_match "recorded process that does not exist: stale" out '^ ○ gone '
+	expect_err_lines "no permission hint" 0
+	expect_exit "supervise/ok closed: -l" 2 "$SVS" -l -d "$d"
+	expect_out "-l judges the recorded status" "fail failed
+unsupervised gone
+fail withlog/log"
+fi
+
 expect_exit "no hint when everything is readable" 0 "$SVS" -d "$(newdir perm-none)"
 expect_err_lines "no hint" 0
 

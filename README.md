@@ -97,9 +97,15 @@ the service directory cannot be read.
 ### Limitations
 
 - `runsv` creates `supervise` directories that only their owner can
-  enter, so system services can only be examined by root. For other
-  users they show as `?`; only the `A` column is filled in, since the
-  `down` file is outside `supervise`.
+  enter, so by default system services can only be examined by root. For
+  other users they show as `?`; only the `A` column is filled in, since
+  the `down` file is outside `supervise`.
+- If you open the `supervise` directories up to other users (a group with
+  read and search permission, say), `svs` shows the recorded status to
+  them. It cannot check that `runsv` is alive, though: that takes write
+  access to `supervise/ok`, which stays with the owner. A status left
+  behind by a dead `runsv` is then taken at face value, unless it names a
+  process that no longer exists.
 - A check is a snapshot. A service that runs for a few seconds and then
   dies is "running" most of the time, so a single check can miss it. The
   `TIME` column gives it away: it never grows.
