@@ -1,0 +1,5 @@
+# GitHub's language statistics should describe the program, not the
+# scripts around it: the test suite and the screenshot helper are shell,
+# svs itself is C.
+tests/** -linguist-detectable
+assets/*.sh -linguist-detectable
