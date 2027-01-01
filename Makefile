@@ -35,6 +35,7 @@ $(BUILD):
 .PHONY: check
 check: $(BIN)
 	SVS=$(BIN) sh tests/run.sh
+	SVS=$(BIN) sh tests/runit.sh
 
 .PHONY: install
 install: $(BIN)
