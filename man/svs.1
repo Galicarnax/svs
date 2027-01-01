@@ -263,16 +263,20 @@ If the
 .Pa supervise
 directories are opened up to other users, through a group for instance,
 .Nm
-shows them the recorded status.
-It cannot check that
+shows them the status too.
+It cannot use
+.Pa supervise/ok
+to check that
 .Xr runsv 8
-is alive, though: that takes write access to
-.Pa supervise/ok ,
-which stays with the owner.
-A status left behind by a dead
+is alive, as that stays with the owner; instead it looks in
+.Pa /proc/locks
+for the lock
 .Xr runsv 8
-is then taken at face value, unless it names a process that no longer
-exists.
+holds on
+.Pa supervise/lock .
+On file systems where that lookup cannot work (btrfs is one), the
+recorded status is taken at face value, unless it names a process that
+no longer exists.
 .Pp
 A check is a snapshot.
 A service that runs for a few seconds and then dies is

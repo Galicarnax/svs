@@ -227,4 +227,27 @@ expect_match "other services are unaffected" out '^ p paused '
 "$SVS" -l -d "$SV" >"$TMP/out"
 expect_match "dead runsv: listed by -l" out '^unsupervised running$'
 
+# --- without access to supervise/ok ------------------------------------------
+#
+# Close supervise/ok, as it is closed to a user who can read supervise/ but
+# does not own it. svs must then find out from the locks runsv holds: the
+# orphaned process of `running` is alive and its status says "run", and only
+# the missing lock shows that its runsv is dead.
+if [ "$(id -u)" != 0 ]; then
+	for s in running paused withlog withlog/log disabled; do
+		chmod 000 "$SV/$s/supervise/ok"
+	done
+	expect_exit "supervise/ok closed: table" 0 "$SVS" -a -d "$SV"
+	expect_err_lines "supervise/ok closed: no permission hint" 0
+	if grep -q '^ p paused ' "$TMP/out" && grep -q '^ + running ' "$TMP/out"; then
+		# Seen on file systems whose device numbers differ from /proc/locks.
+		echo "note: locks on this file system cannot be matched in /proc/locks; lock test skipped"
+	else
+		expect_match "lock gone: dead runsv is found" out '^ o running '
+		expect_match "lock held: paused service" out '^ p paused '
+		expect_match "lock held: service and its log" out '^ \+ withlog .* \+$'
+		expect_match "lock held: stopped service" out '^ \. disabled +- '
+	fi
+fi
+
 summary

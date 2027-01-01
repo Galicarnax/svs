@@ -5,9 +5,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "locks.h"
 
 // supervise/status, as written by runsv (and daemontools' supervise):
 //
@@ -174,17 +177,84 @@ void runit_read(int dirfd, struct sv_status *st)
     unsigned long pid = 0;
     for (int i = 15; i >= 12; i--) pid = (pid << 8) | b[i];
 
-    // A live runsv records the exit of its process at once. If runsv could
-    // not be checked and the recorded process is gone, the record is stale.
-    // (EPERM means the process exists but belongs to someone else.)
-    if (unverified && phase != PHASE_DOWN && pid > 0 && kill((pid_t)pid, 0) == -1 && errno == ESRCH)
+    if (unverified)
     {
-        st->state = SV_UNSUPERVISED;
-        return;
+        st->unverified = 1;
+        // The lock file may be stat'ed by anyone who can enter supervise/.
+        if (fstatat(dirfd, "supervise/lock", &sb, 0) == 0)
+        {
+            st->has_lock = 1;
+            st->lock_dev = sb.st_dev;
+            st->lock_ino = sb.st_ino;
+        }
     }
 
     st->state = state;
     st->finish = (phase == PHASE_FINISH);
     st->pid = (pid_t)pid;
     st->since = tai >= TAI_EPOCH ? (long long)(tai - TAI_EPOCH) : 0;
+}
+
+static void set_unsupervised(struct sv_status *st)
+{
+    st->state = SV_UNSUPERVISED;
+    st->finish = 0;
+    st->pid = 0;
+    st->since = 0;
+}
+
+// The state names a process, and that process does not exist. A live runsv
+// records the exit of its process at once, so such a record is stale.
+// (EPERM from kill means the process exists but belongs to someone else.)
+static int process_gone(const struct sv_status *st)
+{
+    switch (st->state)
+    {
+    case SV_RUNNING:
+    case SV_FINISHING:
+    case SV_PAUSED:
+    case SV_STOPPING:
+        return st->pid > 0 && kill(st->pid, 0) == -1 && errno == ESRCH;
+    default:
+        return 0;
+    }
+}
+
+void runit_verify(struct sv_status **sts, size_t n)
+{
+    if (n == 0) return;
+
+    // held[i]: the lock of sts[i] is listed in /proc/locks.
+    struct lock_table locks;
+    char *held = calloc(n, 1);
+    if (held && locks_load(&locks) == 0)
+    {
+        for (size_t i = 0; i < n; i++)
+        {
+            held[i] = sts[i]->has_lock && locks_held(&locks, sts[i]->lock_dev, sts[i]->lock_ino);
+        }
+        locks_free(&locks);
+    }
+
+    for (size_t i = 0; i < n; i++)
+    {
+        struct sv_status *st = sts[i];
+        st->unverified = 0;
+        if (held && held[i]) continue; // runsv is alive
+
+        // Not listed. That means "not locked" only if lookups are known to
+        // work for files on this device.
+        int lookups_work = 0;
+        if (held && st->has_lock)
+        {
+            for (size_t j = 0; j < n && !lookups_work; j++)
+            {
+                lookups_work = held[j] && sts[j]->lock_dev == st->lock_dev;
+            }
+        }
+
+        if (lookups_work || process_gone(st)) set_unsupervised(st);
+    }
+
+    free(held);
 }

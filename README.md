@@ -101,11 +101,12 @@ the service directory cannot be read.
   other users they show as `?`; only the `A` column is filled in, since
   the `down` file is outside `supervise`.
 - If you open the `supervise` directories up to other users (a group with
-  read and search permission, say), `svs` shows the recorded status to
-  them. It cannot check that `runsv` is alive, though: that takes write
-  access to `supervise/ok`, which stays with the owner. A status left
-  behind by a dead `runsv` is then taken at face value, unless it names a
-  process that no longer exists.
+  read and search permission, say), `svs` shows them the status too. It
+  cannot use `supervise/ok` to check that `runsv` is alive, as that stays
+  with the owner; instead it looks in `/proc/locks` for the lock `runsv`
+  holds on `supervise/lock`. On file systems where that lookup cannot
+  work (btrfs is one), the recorded status is taken at face value, unless
+  it names a process that no longer exists.
 - A check is a snapshot. A service that runs for a few seconds and then
   dies is "running" most of the time, so a single check can miss it. The
   `TIME` column gives it away: it never grows.

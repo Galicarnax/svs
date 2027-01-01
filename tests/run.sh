@@ -489,6 +489,52 @@ unsupervised gone
 fail withlog/log"
 fi
 
+# The same position, with lock files as runsv keeps them. runsv holds a lock
+# on supervise/lock while it lives, and /proc/locks shows it, so svs can tell
+# a live supervisor from a dead one after all. flock(1) plays runsv here.
+#
+# lock_key FILE: the file as /proc/locks names it, major:minor:inode
+lock_key() {
+	_dev=$(stat -c %d "$1") _ino=$(stat -c %i "$1")
+	printf '%02x:%02x:%s\n' $(((_dev >> 8) & 0xfff)) $(((_dev & 0xff) | ((_dev >> 12) & 0xfff00))) "$_ino"
+}
+if [ "$(id -u)" = 0 ]; then
+	: # root may open supervise/ok whatever its mode
+elif ! command -v flock >/dev/null 2>&1; then
+	echo "note: flock(1) not available; lock tests skipped"
+else
+	d=$(newdir perm-locks)
+	mksv "$d" alive ok=0
+	mksv "$d" dead ok=0
+	mksv "$d" exited ok=0 pid=4194303
+	mksv "$d" nolock ok=0
+	for n in alive dead exited nolock; do closed_ok "$d/$n"; done
+	for n in alive dead exited; do : >"$d/$n/supervise/lock"; done
+	exec 7>"$d/alive/supervise/lock" 8>"$d/exited/supervise/lock"
+	flock -x 7
+	flock -x 8
+	if ! grep -q " $(lock_key "$d/alive/supervise/lock") " /proc/locks 2>/dev/null; then
+		# Some file systems report another device number than /proc/locks.
+		echo "note: locks on this file system cannot be matched in /proc/locks; lock tests skipped"
+	else
+		expect_exit "lock files: table" 0 "$SVS" -d "$d"
+		expect_match "lock held: supervisor is alive" out '^ ✓ alive '
+		expect_match "lock not held: supervisor is dead" out '^ ○ dead '
+		expect_match "lock held: a missing process is not held against it" out '^ ✓ exited +\+ +4194303 '
+		expect_match "no lock file: status as recorded" out '^ ✓ nolock '
+		expect_exit "lock files: -l" 3 "$SVS" -l -d "$d"
+		expect_out "-l names the dead one" "unsupervised dead"
+
+		# With no lock held anywhere there is nothing to show that lookups
+		# work on this file system, so nothing is concluded from them.
+		exec 7>&- 8>&-
+		expect_exit "no locks held: table" 0 "$SVS" -d "$d"
+		expect_match "no reference lock: status as recorded" out '^ ✓ dead '
+		expect_match "no reference lock: missing process gives it away" out '^ ○ exited '
+	fi
+	exec 7>&- 8>&-
+fi
+
 expect_exit "no hint when everything is readable" 0 "$SVS" -d "$(newdir perm-none)"
 expect_err_lines "no hint" 0
 

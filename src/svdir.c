@@ -71,6 +71,32 @@ static int load_service(int dfd, const char *name, struct service *sv)
     return sv->name ? 1 : -1;
 }
 
+// Hand the statuses that could not be checked against supervise/ok to
+// runit_verify, all at once. If memory runs out they stay as recorded.
+static void verify(struct svdir *dir)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < dir->count; i++)
+    {
+        n += (size_t)(dir->services[i].status.unverified != 0);
+        n += (size_t)(dir->services[i].log.unverified != 0);
+    }
+    if (n == 0) return;
+
+    struct sv_status **list = malloc(n * sizeof(*list));
+    if (!list) return;
+
+    size_t k = 0;
+    for (size_t i = 0; i < dir->count; i++)
+    {
+        struct service *sv = &dir->services[i];
+        if (sv->status.unverified) list[k++] = &sv->status;
+        if (sv->log.unverified) list[k++] = &sv->log;
+    }
+    runit_verify(list, n);
+    free(list);
+}
+
 static int by_name(const void *a, const void *b)
 {
     const struct service *x = a;
@@ -136,6 +162,8 @@ int svdir_scan(const char *path, struct svdir *dir)
         errno = err;
         return -1;
     }
+
+    verify(dir);
 
     if (dir->count > 1)
         qsort(dir->services, dir->count, sizeof(*dir->services), by_name);

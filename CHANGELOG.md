@@ -7,9 +7,15 @@
 - Services were shown as `?` to a user who can read `supervise/` but does
   not own it, for instance when the directories are opened up to a group.
   0.1.0 gave up when it could not open `supervise/ok` to check that
-  `runsv` is alive. The recorded status is now shown in that case, as
-  0.0.1 did. If it names a process that no longer exists, the service is
-  reported as unsupervised.
+  `runsv` is alive. The status is now shown in that case, as 0.0.1 did.
+
+### Added
+
+- For such a user, a dead `runsv` is detected through `/proc/locks`:
+  `runsv` holds a lock on `supervise/lock` for as long as it lives. Where
+  the lock cannot be looked up (some file systems report device numbers
+  that differ from those in `/proc/locks`), the recorded status is shown,
+  unless it names a process that no longer exists.
 
 ## 0.1.0 (2027-01-01)
 
