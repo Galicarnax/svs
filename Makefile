@@ -1,32 +1,52 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -O2
-LDFLAGS =
+VERSION = 0.0.1
 
-SRC_DIR = src
-BUILD_DIR = build
-INSTALL_DIR = /usr/bin
+CC ?= cc
+CFLAGS ?= -O2 -Wall -Wextra
 
-SRC = $(SRC_DIR)/svs.c
-OBJ = $(BUILD_DIR)/svs.o
-TARGET = $(BUILD_DIR)/svs
+PREFIX ?= /usr/local
+BINDIR ?= $(PREFIX)/bin
+
+# `make SAN=1` builds an instrumented binary in its own directory.
+ifdef SAN
+BUILD = build-san
+SANFLAGS = -g -fsanitize=address,undefined -fno-omit-frame-pointer
+else
+BUILD = build
+SANFLAGS =
+endif
+
+SRC := $(wildcard src/*.c)
+OBJ := $(SRC:src/%.c=$(BUILD)/%.o)
+DEP := $(OBJ:.o=.d)
+BIN = $(BUILD)/svs
 
 .PHONY: all
-all: $(TARGET)
+all: $(BIN)
 
-$(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $@ $(LDFLAGS)
+$(BIN): $(OBJ)
+	$(CC) $(CFLAGS) $(SANFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
-$(OBJ): $(SRC) | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/%.o: src/%.c Makefile | $(BUILD)
+	$(CC) $(CPPFLAGS) -DVERSION='"$(VERSION)"' $(CFLAGS) $(SANFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+$(BUILD):
+	mkdir -p $(BUILD)
+
+.PHONY: check
+check: $(BIN)
+	SVS=$(BIN) sh tests/run.sh
 
 .PHONY: install
-install: $(TARGET)
-	install -d $(DESTDIR)$(INSTALL_DIR)
-	install -m 755 $(TARGET) $(DESTDIR)$(INSTALL_DIR)/svs
+install: $(BIN)
+	install -d $(DESTDIR)$(BINDIR)
+	install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/svs
+
+.PHONY: uninstall
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/svs
 
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf build build-san
+
+-include $(DEP)

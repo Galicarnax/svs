@@ -1,3 +1,5 @@
+#define _DEFAULT_SOURCE
+
 #include <dirent.h>
 #include <errno.h>
 #include <pwd.h>
@@ -9,6 +11,10 @@
 #include <unistd.h>
 
 typedef unsigned long long uint64;
+
+#ifndef VERSION
+#define VERSION "unknown"
+#endif
 
 #define GREEN "\033[0;32m"
 #define RED "\033[0;31m"
@@ -472,7 +478,7 @@ int print_status(DIR *dir, char *svdir)
 
 void print_version()
 {
-    printf("svs version 0.0.1\n");
+    printf("svs version " VERSION "\n");
 }
 
 
