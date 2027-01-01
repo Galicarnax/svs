@@ -186,4 +186,93 @@ mksv "$d" svc ok=0
 mksv "$d/svc" log state=down want=u
 expect_exit "-q: log of an unsupervised service is not judged" 3 "$SVS" -q -d "$d"
 
+# --- table ---------------------------------------------------------------------
+
+# The log column used to be assembled in a 22-byte buffer that an orange
+# indicator plus " -" overran by one byte; a hardened build aborted here.
+d=$(newdir tb-logmark)
+mksv "$d" stopped
+mksv "$d/stopped" log state=down want=d down=1
+mksv "$d" paused
+mksv "$d/paused" log state=run paused=1 down=1
+mksv "$d" stopping
+mksv "$d/stopping" log state=run want=d term=1 down=1
+expect_exit "log service down, with a down file" 0 "$SVS" -d "$d"
+expect_match "stopped log service, not started on boot" plain '^ ✔ stopped .* ■ -$'
+expect_match "paused log service, not started on boot" plain '^ ✔ paused .* ⏸ -$'
+expect_match "stopping log service, not started on boot" plain '^ ✔ stopping .* ▼ -$'
+
+d=$(newdir tb-bigpid)
+mksv "$d" big pid=4194303
+mksv "$d" small
+expect_exit "seven-digit pid" 0 "$SVS" -d "$d"
+expect_match "pid is printed in full" plain '^ ✔ big +\+  4194303  '
+expect_match "header widens with the pid column" plain '^   SERVICE  A  PID      USER '
+
+d=$(newdir tb-elapsed)
+mksv "$d" a-minutes age=100
+mksv "$d" b-hours age=$((5 * 3600 + 100))
+mksv "$d" c-days age=$((2 * 86400 + 100))
+mksv "$d" d-weeks age=$((29 * 86400))
+mksv "$d" e-months age=$((45 * 86400))
+mksv "$d" f-months age=$((360 * 86400))
+mksv "$d" g-years age=$((400 * 86400))
+mksv "$d" h-future age=-1000
+expect_exit "elapsed time" 0 "$SVS" -d "$d"
+expect_match "minutes" plain '^ ✔ a-minutes .* 1m +-$'
+expect_match "hours" plain '^ ✔ b-hours .* 5h +-$'
+expect_match "days" plain '^ ✔ c-days .* 2d +-$'
+expect_match "29 days is 4 weeks" plain '^ ✔ d-weeks .* 4w +-$'
+expect_match "45 days is 1 month" plain '^ ✔ e-months .* 1M +-$'
+expect_match "360 days is 12 months, not a year" plain '^ ✔ f-months .* 12M +-$'
+expect_match "400 days is 1 year" plain '^ ✔ g-years .* 1y +-$'
+expect_match "a time in the future counts as now" plain '^ ✔ h-future .* 0s +-$'
+
+d=$(newdir tb-names)
+mksv "$d" "$(printf 'ev\033[31mil')"
+mksv "$d" uber
+mksv "$d" über
+expect_exit "odd service names" 0 "$SVS" -d "$d"
+expect_match "control characters in a name are replaced" out 'ev\?\[31mil'
+# ü is two bytes but one column: the rows must differ by exactly one byte.
+ascii_len=$(grep ' uber ' "$TMP/plain" | wc -c)
+utf8_len=$(grep ' über ' "$TMP/plain" | wc -c)
+if [ $((utf8_len - ascii_len)) = 1 ]; then pass; else
+	fail "non-ASCII name keeps the columns aligned" "row lengths: $ascii_len and $utf8_len bytes"
+fi
+
+# The whole table, for one service in each state.
+user=$(id -un 2>/dev/null || id -u)
+if [ ${#user} -gt 10 ]; then user="$(printf '%.9s' "$user")~"; fi
+pidw=5
+if [ ${#$} -gt 5 ]; then pidw=${#$}; fi
+d=$(newdir tb-golden)
+mksv "$d" alpha
+mksv "$d/alpha" log
+mksv "$d" bravo state=down want=u pid=0 age=100
+mksv "$d" charlie state=down want=d down=1 age=4000
+mksv "$d/charlie" log state=down want=d down=1
+mksv "$d" delta state=finish down=1
+mksv "$d" echo state=run paused=1
+mksv "$d" foxtrot state=run want=d term=1
+mksv "$d" golf ok=0
+mksv "$d/golf" log ok=0 down=1
+mksv "$d" hotel
+printf 'garbage' >"$d/hotel/supervise/status"
+expect_exit "table with every state" 0 "$SVS" -d "$d"
+expected=$(
+	printf "   SERVICE  A  %-${pidw}s  USER       TIME   LOG\n" PID
+	printf " ✔ alpha    +  %-${pidw}s  %-10s 1m     ✔\n" $$ "$user"
+	printf " ✘ bravo    +  %-${pidw}s  ---        1m     -\n" ---
+	printf " ■ charlie  -  %-${pidw}s  ---        1h     ■ -\n" ---
+	printf " ▽ delta    -  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " ⏸ echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " ▼ foxtrot  +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " ○ golf     +  %-${pidw}s  ---        --     ○ -\n" ---
+	printf " ? hotel    -  %-${pidw}s  ---        --     -\n" ---
+)
+if [ "$(cat "$TMP/plain")" = "$expected" ]; then pass; else
+	fail "table with every state" "expected:" "$expected" "got:" "$(cat "$TMP/plain")"
+fi
+
 summary
