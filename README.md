@@ -4,11 +4,12 @@ View and check the status of `runit` services.
 
 ## Description
 
-`svs` shows the status of all services in a `runit` service directory. It
-reads the binary `supervise/status` of each service directly (so it's not
-a wrapper around `sv`). The output format is inspired by `vsv`. Unlike
-`vsv`, the output is more compact and more informative about statuses
-(not just `run`/`down`). It also has a check mode that reports through
+`svs` shows the status of all services in a `runit` service directory.
+It reads the binary `supervise/status` of each service directly (so
+it's not a wrapper around `sv`). The output format is inspired by
+[`vsv`](https://github.com/bahamas10/vsv). Unlike `vsv`, the output is
+more compact and more informative about statuses (not just
+`run`/`down`/`finish`). It also has a check mode that reports through
 the exit status (e.g., for periodic checks with cron).
 
 ## Usage
