@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2027-01-01)
 
 A rework of 0.0.1. Several things a script may rely on have changed; they
 are listed first.
