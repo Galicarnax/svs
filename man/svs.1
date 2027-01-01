@@ -105,15 +105,21 @@ The first column shows the state of the service:
 .It ■ Ta \&. Ta stopped: down, and meant to be
 .It ▽ Ta f Ta finishing: the finish script is running
 .It ⏸ Ta p Ta paused
-.It ▼ Ta v Ta stopping
+.It ▼ Ta v Ta stopping: told to go down, not down yet
 .It ○ Ta o Ta unsupervised: no runsv is running for it
 .It ? Ta ? Ta unknown: cannot be read
 .El
 .Pp
 A service is
+.Dq finishing
+when its run script has exited and its finish script is running; the
+service is started again afterwards.
+.Pp
+A service is
 .Dq stopping
-when it has been told to go down and is still running: TERM has been
-sent to it, or its finish script is running.
+when it has been told to go down and is not down yet.
+Either TERM has been sent to its run script, which is still running, or
+its finish script is running and the service stays down afterwards.
 A service started with
 .Ql sv once
 is shown as running.

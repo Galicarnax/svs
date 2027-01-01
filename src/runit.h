@@ -9,9 +9,9 @@ enum sv_state
     SV_RUNNING,   // run
     SV_FAILED,    // down, but wants to be up
     SV_STOPPED,   // down, and wants to be down
-    SV_FINISHING, // the finish script is running
+    SV_FINISHING, // the finish script is running; a restart follows
     SV_PAUSED,    // run or finish, paused
-    SV_STOPPING,  // on its way down: TERM sent, or finish script running
+    SV_STOPPING,  // told to go down, not down yet (see derive_state)
     SV_UNSUPERVISED, // no runsv is running for it
     SV_UNKNOWN,   // could not be read; see err
 };
