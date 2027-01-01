@@ -35,7 +35,7 @@ The status indicators are:
 | `✗` | `X` | failed (*sv*: `down`, but `want up`) |
 | `■` | `.` | stopped (*sv*: `down`, no `want up`) |
 | `▽` | `f` | finishing (*sv*: `finish`, no `want down`; the service restarts afterwards) |
-| `⏸` | `p` | paused (*sv*: `run` or `finish`, and `paused`) |
+| `◷` | `p` | paused (*sv*: `run` or `finish`, and `paused`) |
 | `▼` | `v` | stopping (*sv*: `run` with `want down` and `got TERM`, or `finish` with `want down`; the service stays down afterwards) |
 | `○` | `o` | unsupervised (*sv*: `runsv not running`) |
 | `?` | `?` | cannot be read (dangling symlink, no permission, damaged status file) |

@@ -141,7 +141,7 @@ expect_match "want down and TERM sent: stopping" plain '^ ▼ stopping '
 expect_match "TERM sent but wants up (restart): running" plain '^ ✓ restarting '
 expect_match "finish script with want down: stopping" plain '^ ▼ finishdown '
 expect_match "finish script: finishing" plain '^ ▽ finishing '
-expect_match "paused wins over stopping" plain '^ ⏸ paused '
+expect_match "paused wins over stopping" plain '^ ◷ paused '
 expect_exit "none of these is a failure" 0 "$SVS" -q -d "$d"
 
 d=$(newdir st-garbage)
@@ -203,7 +203,7 @@ mksv "$d" stopping
 mksv "$d/stopping" log state=run want=d term=1 down=1
 expect_exit "log service down, with a down file" 0 "$SVS" -d "$d"
 expect_match "stopped log service, not started on boot" plain '^ ✓ stopped .* ■ -$'
-expect_match "paused log service, not started on boot" plain '^ ✓ paused .* ⏸ -$'
+expect_match "paused log service, not started on boot" plain '^ ✓ paused .* ◷ -$'
 expect_match "stopping log service, not started on boot" plain '^ ✓ stopping .* ▼ -$'
 
 d=$(newdir tb-bigpid)
@@ -271,7 +271,7 @@ expected=$(
 	printf " ✗ bravo    +  %-${pidw}s  ---        1m     -\n" ---
 	printf " ■ charlie  -  %-${pidw}s  ---        1h     ■ -\n" ---
 	printf " ▽ delta    -  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
-	printf " ⏸ echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
+	printf " ◷ echo     +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " ▼ foxtrot  +  %-${pidw}s  %-10s 1m     -\n" $$ "$user"
 	printf " ○ golf     +  %-${pidw}s  ---        --     ○ -\n" ---
 	printf " ? hotel    +  %-${pidw}s  ---        --     -\n" ---

@@ -30,7 +30,7 @@ static struct indicator indicator(const struct sv_status *st)
     case SV_FINISHING:
         return (struct indicator){"▽", "f", C_MAGENTA};
     case SV_PAUSED:
-        return (struct indicator){"⏸", "p", st->finish ? C_MAGENTA : C_ORANGE};
+        return (struct indicator){"◷", "p", st->finish ? C_MAGENTA : C_ORANGE};
     case SV_STOPPING:
         return (struct indicator){"▼", "v", st->finish ? C_MAGENTA : C_ORANGE};
     case SV_UNSUPERVISED:
